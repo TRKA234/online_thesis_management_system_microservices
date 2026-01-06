@@ -1,0 +1,213 @@
+version: "3.8"
+
+services:
+  # PostgreSQL for Auth Service
+  auth-db:
+    image: postgres:15-alpine
+    container_name: auth-db
+    environment:
+      POSTGRES_USER: auth_user
+      POSTGRES_PASSWORD: auth_pass
+      POSTGRES_DB: auth_db
+    volumes:
+      - auth_db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - microservices-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # MySQL for Submission Service
+  submission-db:
+    image: mysql:8.0-alpine
+    container_name: submission-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root_pass
+      MYSQL_DATABASE: submission_db
+      MYSQL_USER: submission_user
+      MYSQL_PASSWORD: submission_pass
+    volumes:
+      - submission_db_data:/var/lib/mysql
+    ports:
+      - "3306:3306"
+    networks:
+      - microservices-network
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mysqladmin",
+          "ping",
+          "-h",
+          "localhost",
+          "-u",
+          "root",
+          "-proot_pass",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # MongoDB for Guidance Service
+  guidance-db:
+    image: mongo:7-alpine
+    container_name: guidance-db
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: guidance_user
+      MONGO_INITDB_ROOT_PASSWORD: guidance_pass
+      MONGO_INITDB_DATABASE: guidance_db
+    volumes:
+      - guidance_db_data:/data/db
+    ports:
+      - "27017:27017"
+    networks:
+      - microservices-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis for Monitoring Service
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - microservices-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Auth Service (Go)
+  auth-service:
+    build:
+      context: ./auth-service
+      dockerfile: Dockerfile
+    container_name: auth-service
+    ports:
+      - "8081:8081"
+    environment:
+      DB_HOST: auth-db
+      DB_PORT: 5432
+      DB_USER: auth_user
+      DB_PASSWORD: auth_pass
+      DB_NAME: auth_db
+      JWT_SECRET: your-super-secret-jwt-key-change-in-production
+      PORT: 8081
+    depends_on:
+      auth-db:
+        condition: service_healthy
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+  # Submission Service (PHP)
+  submission-service:
+    build:
+      context: ./submission-service
+      dockerfile: Dockerfile
+    container_name: submission-service
+    ports:
+      - "8082:8082"
+    environment:
+      DB_HOST: submission-db
+      DB_PORT: 3306
+      DB_USER: submission_user
+      DB_PASSWORD: submission_pass
+      DB_NAME: submission_db
+      PORT: 8082
+      AUTH_SERVICE_URL: http://auth-service:8081
+    depends_on:
+      submission-db:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+  # Guidance Service (Node.js)
+  guidance-service:
+    build:
+      context: ./guidance-service
+      dockerfile: Dockerfile
+    container_name: guidance-service
+    ports:
+      - "8083:8083"
+    environment:
+      MONGODB_URI: mongodb://guidance_user:guidance_pass@guidance-db:27017/guidance_db?authSource=admin
+      PORT: 8083
+      AUTH_SERVICE_URL: http://auth-service:8081
+    depends_on:
+      guidance-db:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+  # Monitoring Service (Python)
+  monitoring-service:
+    build:
+      context: ./monitoring-service
+      dockerfile: Dockerfile
+    container_name: monitoring-service
+    ports:
+      - "8084:8084"
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SUBMISSION_SERVICE_URL: http://submission-service:8082
+      GUIDANCE_SERVICE_URL: http://guidance-service:8083
+      AUTH_SERVICE_URL: http://auth-service:8081
+      PORT: 8084
+    depends_on:
+      redis:
+        condition: service_healthy
+      submission-service:
+        condition: service_started
+      guidance-service:
+        condition: service_started
+      auth-service:
+        condition: service_started
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+  # Nginx API Gateway
+  nginx-gateway:
+    image: nginx:alpine
+    container_name: nginx-gateway
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - auth-service
+      - submission-service
+      - guidance-service
+      - monitoring-service
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+networks:
+  microservices-network:
+    driver: bridge
+
+volumes:
+  auth_db_data:
+  submission_db_data:
+  guidance_db_data:
+  redis_data:
