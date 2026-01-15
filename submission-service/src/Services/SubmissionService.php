@@ -171,5 +171,10 @@ class SubmissionService
 
         return $result;
     }
-}
 
+    public function getAllMilestones(): array
+    {
+        $milestones = $this->milestoneRepo->findAll();
+        return array_map(fn($m) => $m->toArray(), $milestones);
+    }
+}

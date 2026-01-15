@@ -10,6 +10,7 @@ type UserRepository interface {
 	Create(user *models.User) error
 	FindByIdentityNumber(identityNumber string) (*models.User, error)
 	FindByID(id string) (*models.User, error)
+	FindAll() ([]*models.User, error)
 }
 
 type userRepository struct {
@@ -40,5 +41,11 @@ func (r *userRepository) FindByID(id string) (*models.User, error) {
 		return nil, err
 	}
 	return &user, nil
+}
+
+func (r *userRepository) FindAll() ([]*models.User, error) {
+	var users []*models.User
+	err := r.db.Find(&users).Error
+	return users, err
 }
 

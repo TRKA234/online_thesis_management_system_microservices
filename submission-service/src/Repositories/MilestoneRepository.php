@@ -91,6 +91,24 @@ class MilestoneRepository
         ]);
     }
 
+    public function findAll(): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT sm.*, s.ticket_number as submission_ticket_number
+            FROM submission_milestones sm
+            JOIN submissions s ON sm.submission_id = s.id
+            ORDER BY sm.submission_id ASC, sm.milestone_number ASC
+        ");
+        $stmt->execute();
+        $results = $stmt->fetchAll();
+
+        return array_map(function ($data) {
+            $milestone = new Milestone($data);
+            $milestone->submission_ticket_number = $data['submission_ticket_number'];
+            return $milestone;
+        }, $results);
+    }
+
     public function canUpdateMilestone(int $submissionId, int $milestoneNumber): bool
     {
         // Can always update milestone 1
@@ -105,4 +123,3 @@ class MilestoneRepository
         return $previousMilestone !== null && $previousMilestone->status === 'ACC';
     }
 }
-

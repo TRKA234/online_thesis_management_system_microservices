@@ -1,7 +1,12 @@
-const GuidanceSession = require('../models/GuidanceSession');
+const GuidanceSession = require("../models/GuidanceSession");
 
 class GuidanceService {
-  async createSession(submissionId, studentId, lecturerId, title = 'Guidance Session') {
+  async createSession(
+    submissionId,
+    studentId,
+    lecturerId,
+    title = "Guidance Session"
+  ) {
     try {
       const session = new GuidanceSession({
         submission_id: submissionId,
@@ -9,7 +14,7 @@ class GuidanceService {
         lecturer_id: lecturerId,
         title: title,
         messages: [],
-        verified: false
+        verified: false,
       });
 
       await session.save();
@@ -19,11 +24,18 @@ class GuidanceService {
     }
   }
 
-  async addMessage(sessionId, senderId, senderName, senderRole, content, files = []) {
+  async addMessage(
+    sessionId,
+    senderId,
+    senderName,
+    senderRole,
+    content,
+    files = []
+  ) {
     try {
       const session = await GuidanceSession.findById(sessionId);
       if (!session) {
-        throw new Error('Guidance session not found');
+        throw new Error("Guidance session not found");
       }
 
       const message = {
@@ -32,7 +44,7 @@ class GuidanceService {
         sender_role: senderRole,
         content: content,
         files: files,
-        created_at: new Date()
+        created_at: new Date(),
       };
 
       session.messages.push(message);
@@ -46,7 +58,9 @@ class GuidanceService {
 
   async getSessionsBySubmissionId(submissionId) {
     try {
-      const sessions = await GuidanceSession.find({ submission_id: submissionId })
+      const sessions = await GuidanceSession.find({
+        submission_id: submissionId,
+      })
         .sort({ created_at: -1 })
         .exec();
 
@@ -60,7 +74,7 @@ class GuidanceService {
     try {
       const session = await GuidanceSession.findById(sessionId);
       if (!session) {
-        throw new Error('Guidance session not found');
+        throw new Error("Guidance session not found");
       }
       return session;
     } catch (error) {
@@ -72,7 +86,7 @@ class GuidanceService {
     try {
       const session = await GuidanceSession.findById(sessionId);
       if (!session) {
-        throw new Error('Guidance session not found');
+        throw new Error("Guidance session not found");
       }
 
       session.verified = true;
@@ -83,6 +97,18 @@ class GuidanceService {
       return session;
     } catch (error) {
       throw new Error(`Failed to verify session: ${error.message}`);
+    }
+  }
+
+  async getAllSessions() {
+    try {
+      const sessions = await GuidanceSession.find({})
+        .sort({ created_at: -1 })
+        .exec();
+
+      return sessions;
+    } catch (error) {
+      throw new Error(`Failed to fetch all sessions: ${error.message}`);
     }
   }
 
@@ -112,4 +138,3 @@ class GuidanceService {
 }
 
 module.exports = new GuidanceService();
-

@@ -49,6 +49,225 @@ if ($path === '/health' || $path === '/health/') {
     exit;
 }
 
+// Web UI route
+if ($path === '/web' || $path === '/web/') {
+    header('Content-Type: text/html');
+?>
+    <!DOCTYPE html>
+    <html lang="en">
+
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Submission Service - Thesis Management</title>
+        <style>
+            body {
+                font-family: Arial, sans-serif;
+                margin: 20px;
+                background-color: #f5f5f5;
+            }
+
+            .container {
+                max-width: 1200px;
+                margin: 0 auto;
+                background: white;
+                padding: 20px;
+                border-radius: 8px;
+                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            }
+
+            h1 {
+                color: #333;
+                text-align: center;
+            }
+
+            .section {
+                margin-bottom: 30px;
+            }
+
+            .section h2 {
+                color: #555;
+                border-bottom: 2px solid #007bff;
+                padding-bottom: 5px;
+            }
+
+            table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-top: 10px;
+            }
+
+            th,
+            td {
+                padding: 12px;
+                text-align: left;
+                border-bottom: 1px solid #ddd;
+            }
+
+            th {
+                background-color: #007bff;
+                color: white;
+            }
+
+            tr:hover {
+                background-color: #f8f9fa;
+            }
+
+            .status {
+                padding: 4px 8px;
+                border-radius: 4px;
+                font-size: 0.9em;
+            }
+
+            .status.pending {
+                background-color: #ffc107;
+                color: #212529;
+            }
+
+            .status.approved {
+                background-color: #28a745;
+                color: white;
+            }
+
+            .status.rejected {
+                background-color: #dc3545;
+                color: white;
+            }
+
+            .status.submitted {
+                background-color: #17a2b8;
+                color: white;
+            }
+
+            .refresh-btn {
+                background-color: #007bff;
+                color: white;
+                padding: 10px 20px;
+                border: none;
+                border-radius: 4px;
+                cursor: pointer;
+                margin-bottom: 20px;
+            }
+
+            .refresh-btn:hover {
+                background-color: #0056b3;
+            }
+        </style>
+    </head>
+
+    <body>
+        <div class="container">
+            <h1>📄 Submission Service Dashboard</h1>
+            <button class="refresh-btn" onclick="loadData()">🔄 Refresh Data</button>
+
+            <div class="section">
+                <h2>📋 Submissions</h2>
+                <table id="submissionsTable">
+                    <thead>
+                        <tr>
+                            <th>Ticket Number</th>
+                            <th>Title</th>
+                            <th>Student Name</th>
+                            <th>Status</th>
+                            <th>Created At</th>
+                        </tr>
+                    </thead>
+                    <tbody id="submissionsBody">
+                        <tr>
+                            <td colspan="5">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="section">
+                <h2>🎯 Milestones</h2>
+                <table id="milestonesTable">
+                    <thead>
+                        <tr>
+                            <th>Submission Ticket</th>
+                            <th>Milestone #</th>
+                            <th>Title</th>
+                            <th>Description</th>
+                            <th>Status</th>
+                            <th>Due Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="milestonesBody">
+                        <tr>
+                            <td colspan="6">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <script>
+            async function loadData() {
+                try {
+                    const response = await fetch('/api/submissions/web/data');
+                    const data = await response.json();
+
+                    // Load submissions
+                    const submissionsBody = document.getElementById('submissionsBody');
+                    submissionsBody.innerHTML = data.submissions.map(sub => `
+                        <tr>
+                            <td>${sub.ticket_number}</td>
+                            <td>${sub.title}</td>
+                            <td>${sub.student_name}</td>
+                            <td><span class="status ${sub.status.toLowerCase()}">${sub.status}</span></td>
+                            <td>${new Date(sub.created_at).toLocaleString()}</td>
+                        </tr>
+                    `).join('');
+
+                    // Load milestones
+                    const milestonesBody = document.getElementById('milestonesBody');
+                    milestonesBody.innerHTML = data.milestones.map(ms => `
+                        <tr>
+                            <td>${ms.submission_ticket_number}</td>
+                            <td>${ms.milestone_number}</td>
+                            <td>${ms.title}</td>
+                            <td>${ms.description || 'N/A'}</td>
+                            <td><span class="status ${ms.status.toLowerCase()}">${ms.status}</span></td>
+                            <td>${ms.due_date ? new Date(ms.due_date).toLocaleDateString() : 'N/A'}</td>
+                        </tr>
+                    `).join('');
+
+                } catch (error) {
+                    console.error('Error loading data:', error);
+                    document.getElementById('submissionsBody').innerHTML = '<tr><td colspan="5">Error loading data</td></tr>';
+                    document.getElementById('milestonesBody').innerHTML = '<tr><td colspan="6">Error loading data</td></tr>';
+                }
+            }
+
+            // Load data on page load
+            loadData();
+        </script>
+    </body>
+
+    </html>
+<?php
+    exit;
+}
+
+// API route for web data
+if ($path === '/api/submissions/web/data' && $requestMethod === 'GET') {
+    try {
+        $submissionsResponse = $controller->getAllSubmissions();
+        $submissions = $submissionsResponse['data'] ?? [];
+        $milestones = $controller->getAllMilestones();
+
+        echo json_encode([
+            'submissions' => $submissions,
+            'milestones' => $milestones
+        ]);
+    } catch (Exception $e) {
+        http_response_code(500);
+        echo json_encode(['error' => 'Failed to fetch data']);
+    }
+    exit;
+}
+
 // API routes
 if ($path === '/submissions' && $requestMethod === 'GET') {
     echo json_encode($controller->getAllSubmissions());

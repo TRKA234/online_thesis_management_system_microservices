@@ -14,11 +14,13 @@ class Submission
 
     public function __construct(array $data = [])
     {
-        foreach ($data as $key => $value) {
-            if (property_exists($this, $key)) {
-                $this->$key = $value;
-            }
-        }
+        $this->id = $data['id'] ?? 0;
+        $this->ticket_number = $data['ticket_number'] ?? '';
+        $this->student_id = $data['student_id'] ?? '';
+        $this->title = $data['title'] ?? '';
+        $this->status = $data['status'] ?? 'DRAFT';
+        $this->created_at = $data['created_at'] ?? '';
+        $this->updated_at = $data['updated_at'] ?? '';
     }
 
     public function toArray(): array
@@ -34,4 +36,3 @@ class Submission
         ];
     }
 }
-

@@ -18,7 +18,7 @@ class SubmissionController
     public function createSubmission($request): array
     {
         $data = json_decode($request, true);
-        
+
         if (!isset($data['student_id']) || !isset($data['title'])) {
             http_response_code(400);
             return ['error' => 'student_id and title are required'];
@@ -40,11 +40,11 @@ class SubmissionController
     public function updateMilestone($request, $ticketNumber = null, $milestoneNumber = null): array
     {
         $data = json_decode($request, true);
-        
+
         // Support both direct call and route parameters
         $submissionId = $data['submission_id'] ?? null;
         $milestoneNum = $data['milestone_number'] ?? $milestoneNumber;
-        
+
         // If ticket_number is provided, convert to ID
         if ($ticketNumber && !$submissionId) {
             $submission = $this->submissionRepo->findByTicketNumber($ticketNumber);
@@ -54,7 +54,7 @@ class SubmissionController
             }
             $submissionId = $submission->id;
         }
-        
+
         if (!$submissionId || !$milestoneNum || !isset($data['content'])) {
             http_response_code(400);
             return ['error' => 'submission_id (or ticket_number), milestone_number, and content are required'];
@@ -89,11 +89,11 @@ class SubmissionController
     public function reviewMilestone($request, $ticketNumber = null, $milestoneNumber = null): array
     {
         $data = json_decode($request, true);
-        
+
         // Support both direct call and route parameters
         $submissionId = $data['submission_id'] ?? null;
         $milestoneNum = $data['milestone_number'] ?? $milestoneNumber;
-        
+
         // If ticket_number is provided, convert to ID
         if ($ticketNumber && !$submissionId) {
             $submission = $this->submissionRepo->findByTicketNumber($ticketNumber);
@@ -103,7 +103,7 @@ class SubmissionController
             }
             $submissionId = $submission->id;
         }
-        
+
         if (!$submissionId || !$milestoneNum || !isset($data['status'])) {
             http_response_code(400);
             return ['error' => 'submission_id (or ticket_number), milestone_number, and status are required'];
@@ -141,7 +141,7 @@ class SubmissionController
     {
         try {
             $result = $this->service->getSubmissionWithMilestones($ticketNumber);
-            
+
             if ($result === null) {
                 http_response_code(404);
                 return ['error' => 'Submission not found'];
@@ -166,5 +166,16 @@ class SubmissionController
             return ['error' => $e->getMessage()];
         }
     }
-}
 
+    public function getAllMilestones(): array
+    {
+        try {
+            $milestones = $this->service->getAllMilestones();
+            http_response_code(200);
+            return $milestones;
+        } catch (\Exception $e) {
+            http_response_code(500);
+            return ['error' => $e->getMessage()];
+        }
+    }
+}
