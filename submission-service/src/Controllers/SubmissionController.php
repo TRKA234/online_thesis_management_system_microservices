@@ -86,13 +86,27 @@ class SubmissionController
         }
     }
 
-    public function reviewMilestone($request): array
+    public function reviewMilestone($request, $ticketNumber = null, $milestoneNumber = null): array
     {
         $data = json_decode($request, true);
         
-        if (!isset($data['submission_id']) || !isset($data['milestone_number']) || !isset($data['status'])) {
+        // Support both direct call and route parameters
+        $submissionId = $data['submission_id'] ?? null;
+        $milestoneNum = $data['milestone_number'] ?? $milestoneNumber;
+        
+        // If ticket_number is provided, convert to ID
+        if ($ticketNumber && !$submissionId) {
+            $submission = $this->submissionRepo->findByTicketNumber($ticketNumber);
+            if (!$submission) {
+                http_response_code(404);
+                return ['error' => 'Submission not found'];
+            }
+            $submissionId = $submission->id;
+        }
+        
+        if (!$submissionId || !$milestoneNum || !isset($data['status'])) {
             http_response_code(400);
-            return ['error' => 'submission_id, milestone_number, and status are required'];
+            return ['error' => 'submission_id (or ticket_number), milestone_number, and status are required'];
         }
 
         $reviewerId = $data['reviewer_id'] ?? 'system';
@@ -100,8 +114,8 @@ class SubmissionController
 
         try {
             $success = $this->service->reviewMilestone(
-                $data['submission_id'],
-                $data['milestone_number'],
+                $submissionId,
+                $milestoneNum,
                 $data['status'],
                 $reviewerId,
                 $notes
@@ -114,6 +128,9 @@ class SubmissionController
                 http_response_code(500);
                 return ['error' => 'Failed to review milestone'];
             }
+        } catch (\RuntimeException $e) {
+            http_response_code(400);
+            return ['error' => $e->getMessage()];
         } catch (\Exception $e) {
             http_response_code(500);
             return ['error' => $e->getMessage()];

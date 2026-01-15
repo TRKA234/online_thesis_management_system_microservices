@@ -63,9 +63,7 @@ if ($path === '/submissions' && $requestMethod === 'GET') {
     $ticketNumber = $matches[1];
     $milestoneNumber = (int) $matches[2];
     $data = json_decode($requestBody, true);
-    $data['submission_id'] = $ticketNumber;
-    $data['milestone_number'] = $milestoneNumber;
-    echo json_encode($controller->reviewMilestone(json_encode($data)));
+    echo json_encode($controller->reviewMilestone(json_encode($data), $ticketNumber, $milestoneNumber));
 } elseif (preg_match('#^/submissions/([^/]+)$#', $path, $matches) && $requestMethod === 'GET') {
     $ticketNumber = $matches[1];
     echo json_encode($controller->getSubmission($ticketNumber));
@@ -73,4 +71,3 @@ if ($path === '/submissions' && $requestMethod === 'GET') {
     http_response_code(404);
     echo json_encode(['error' => 'Route not found']);
 }
-
