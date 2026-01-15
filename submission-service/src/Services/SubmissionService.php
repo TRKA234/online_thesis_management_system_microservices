@@ -177,4 +177,26 @@ class SubmissionService
         $milestones = $this->milestoneRepo->findAll();
         return array_map(fn($m) => $m->toArray(), $milestones);
     }
+
+    public function getSubmissionsByStudentId(string $studentId): array
+    {
+        $submissions = $this->submissionRepo->findByStudentId($studentId);
+        $result = [];
+
+        foreach ($submissions as $submission) {
+            $milestones = $this->milestoneRepo->findBySubmissionId($submission->id);
+            $result[] = [
+                'id' => $submission->id,
+                'ticket_number' => $submission->ticket_number,
+                'student_id' => $submission->student_id,
+                'title' => $submission->title,
+                'status' => $submission->status,
+                'milestones' => array_map(fn($m) => $m->toArray(), $milestones),
+                'created_at' => $submission->created_at,
+                'updated_at' => $submission->updated_at,
+            ];
+        }
+
+        return $result;
+    }
 }

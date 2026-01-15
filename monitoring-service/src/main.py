@@ -18,7 +18,7 @@ app.add_middleware(
 )
 
 # Include routers
-app.include_router(monitoring.router, tags=["monitoring"])
+app.include_router(monitoring.router, prefix="/stats", tags=["monitoring"])
 
 @app.get("/web")
 async def web_ui():
@@ -128,7 +128,11 @@ async def web_ui():
                 try {
                     const response = await fetch('/stats/global');
                     const result = await response.json();
-                    const data = result.data;
+                    const data = result.data || result;
+                    
+                    if (!data || data.error) {
+                        throw new Error(data?.error || 'Failed to load data');
+                    }
 
                     // Update stats
                     document.getElementById('totalStudents').textContent = data.total_students || 0;
@@ -228,9 +232,14 @@ async def root():
         "endpoints": {
             "health": "/health",
             "global_stats": "/stats/global",
-            "student_risk": "/stats/risk/{student_id}?submission_id={submission_id}"
+            "student_risk": "/stats/risk/{student_id}?submission_id={submission_id}",
+            "web_ui": "/web",
         }
     }
+
+@app.get("/health")
+async def health():
+    return {"status": "ok", "service": "monitoring-service"}
 
 if __name__ == "__main__":
     import uvicorn

@@ -1,15 +1,10 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from src.services.data_aggregator import data_aggregator
 from src.services.redis_service import redis_service
 
 router = APIRouter()
 
-@router.get("/health")
-async def health_check():
-    """Health check endpoint"""
-    return {"status": "ok", "service": "monitoring-service"}
-
-@router.get("/stats/global")
+@router.get("/global")
 async def get_global_stats():
     """Get global statistics with Redis caching"""
     cache_key = "global_stats"
@@ -31,12 +26,9 @@ async def get_global_stats():
         "cached": False
     }
 
-@router.get("/stats/risk/{student_id}")
-async def get_student_risk(student_id: str, submission_id: str = None):
+@router.get("/risk/{student_id}")
+async def get_student_risk(student_id: str, submission_id: str = Query(..., description="Submission ID")):
     """Get risk score for a specific student"""
-    if not submission_id:
-        raise HTTPException(status_code=400, detail="submission_id is required")
-    
     cache_key = f"risk_score:{student_id}:{submission_id}"
     
     # Try to get from cache
@@ -62,4 +54,3 @@ async def clear_cache():
     # In a real implementation, you'd want to clear specific patterns
     # For now, we'll just return success
     return {"message": "Cache clear requested. Note: This is a simplified implementation."}
-

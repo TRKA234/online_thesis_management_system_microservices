@@ -1,4 +1,7 @@
-require("dotenv").config();
+// Load environment variables (with fallback to system env)
+require("dotenv").config({ path: require('path').resolve(__dirname, '../.env') });
+require("dotenv").config(); // Also load from system environment
+
 const express = require("express");
 const cors = require("cors");
 const connectDB = require("./config/database");
@@ -82,9 +85,12 @@ app.get("/web", (req, res) => {
                 try {
                     const response = await fetch('/sessions');
                     const sessions = await response.json();
+                    
+                    // Handle both array and object with data property
+                    const sessionsList = Array.isArray(sessions) ? sessions : (sessions.data || []);
 
                     const sessionsBody = document.getElementById('sessionsBody');
-                    sessionsBody.innerHTML = sessions.map(session => {
+                    sessionsBody.innerHTML = sessionsList.map(session => {
                         const messagesHtml = session.messages && session.messages.length > 0
                             ? session.messages.map(msg => 
                                 \`<div class="message \${msg.sender_role.toLowerCase()}">

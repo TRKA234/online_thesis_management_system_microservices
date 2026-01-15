@@ -1,7 +1,14 @@
 import os
 from dotenv import load_dotenv
+from pathlib import Path
 
-load_dotenv()
+# Load .env file if exists, otherwise use environment variables from docker-compose
+env_path = Path(__file__).parent.parent / '.env'
+if env_path.exists():
+    load_dotenv(env_path)
+else:
+    # In Docker, environment variables are set via docker-compose.yml
+    load_dotenv()  # This will use system environment variables
 
 # Redis configuration
 REDIS_HOST = os.getenv("REDIS_HOST", "localhost")

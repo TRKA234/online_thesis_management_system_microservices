@@ -178,4 +178,74 @@ class SubmissionController
             return ['error' => $e->getMessage()];
         }
     }
+
+    /**
+     * Get submissions for a specific student ID
+     * Validates token and extracts student_id from token
+     */
+    public function getMySubmissions(?string $studentId = null): array
+    {
+        try {
+            // If student_id is provided directly, use it
+            // Otherwise, try to extract from Authorization header
+            if ($studentId === null) {
+                $studentId = $this->extractStudentIdFromToken();
+            }
+
+            if ($studentId === null) {
+                http_response_code(401);
+                return ['error' => 'Unauthorized: Student ID not found'];
+            }
+
+            $result = $this->service->getSubmissionsByStudentId($studentId);
+            http_response_code(200);
+            return ['data' => $result];
+        } catch (\Exception $e) {
+            http_response_code(500);
+            return ['error' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * Extract student_id from JWT token via Auth Service
+     */
+    private function extractStudentIdFromToken(): ?string
+    {
+        // Get Authorization header (compatible with all PHP environments)
+        $authHeader = null;
+        if (function_exists('getallheaders')) {
+            $headers = getallheaders();
+            $authHeader = $headers['Authorization'] ?? $headers['authorization'] ?? null;
+        } else {
+            // Fallback for environments without getallheaders()
+            $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? null;
+        }
+
+        if (!$authHeader || !preg_match('/Bearer\s+(.*)$/i', $authHeader, $matches)) {
+            return null;
+        }
+
+        $token = $matches[1];
+        $authServiceUrl = getenv('AUTH_SERVICE_URL') ?: 'http://auth-service:8081';
+
+        // Validate token with Auth Service
+        $ch = curl_init("{$authServiceUrl}/api/auth/validate-token");
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode(['token' => $token]));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($httpCode === 200 && $response) {
+            $data = json_decode($response, true);
+            if (isset($data['valid']) && $data['valid'] === true && isset($data['user']['id'])) {
+                return $data['user']['id'];
+            }
+        }
+
+        return null;
+    }
 }

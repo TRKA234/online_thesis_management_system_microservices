@@ -6,9 +6,14 @@ use Dotenv\Dotenv;
 use App\Database\Database;
 use App\Controllers\SubmissionController;
 
-// Load environment variables
-$dotenv = Dotenv::createImmutable(__DIR__ . '/..');
-$dotenv->load();
+// Load environment variables (with fallback to system env)
+try {
+    $dotenv = Dotenv::createImmutable(__DIR__ . '/..');
+    $dotenv->load();
+} catch (\Exception $e) {
+    // If .env file doesn't exist, use environment variables from docker-compose
+    // This is fine in Docker environment
+}
 
 // Initialize database connection
 try {
@@ -38,6 +43,9 @@ $requestBody = file_get_contents('php://input');
 
 // Remove query string
 $path = parse_url($requestUri, PHP_URL_PATH);
+
+// Debug logging (can be removed in production)
+error_log("Submission Service - Method: $requestMethod, Path: $path, Body: $requestBody");
 
 // Route handling
 $controller = new SubmissionController();
@@ -255,22 +263,64 @@ if ($path === '/api/submissions/web/data' && $requestMethod === 'GET') {
     try {
         $submissionsResponse = $controller->getAllSubmissions();
         $submissions = $submissionsResponse['data'] ?? [];
-        $milestones = $controller->getAllMilestones();
+        $milestonesResponse = $controller->getAllMilestones();
+        $milestones = $milestonesResponse['data'] ?? $milestonesResponse;
+
+        // Format submissions for web UI
+        $formattedSubmissions = [];
+        foreach ($submissions as $sub) {
+            $formattedSubmissions[] = [
+                'ticket_number' => $sub['ticket_number'] ?? '',
+                'title' => $sub['title'] ?? '',
+                'student_name' => $sub['student_id'] ?? 'Unknown',
+                'status' => $sub['status'] ?? 'DRAFT',
+                'created_at' => $sub['created_at'] ?? date('Y-m-d H:i:s'),
+            ];
+        }
+
+        // Format milestones for web UI
+        $formattedMilestones = [];
+        foreach ($milestones as $ms) {
+            $formattedMilestones[] = [
+                'submission_ticket_number' => $ms['submission_ticket_number'] ?? '',
+                'milestone_number' => $ms['milestone_number'] ?? 0,
+                'title' => $ms['title'] ?? '',
+                'description' => $ms['description'] ?? '',
+                'status' => $ms['status'] ?? 'PENDING',
+                'due_date' => $ms['due_date'] ?? null,
+            ];
+        }
 
         echo json_encode([
-            'submissions' => $submissions,
-            'milestones' => $milestones
+            'submissions' => $formattedSubmissions,
+            'milestones' => $formattedMilestones
         ]);
     } catch (Exception $e) {
         http_response_code(500);
-        echo json_encode(['error' => 'Failed to fetch data']);
+        echo json_encode(['error' => 'Failed to fetch data: ' . $e->getMessage()]);
     }
     exit;
 }
 
 // API routes
 if ($path === '/submissions' && $requestMethod === 'GET') {
-    echo json_encode($controller->getAllSubmissions());
+    // Check if Authorization header exists - if yes, return only user's submissions
+    $hasAuth = false;
+    if (function_exists('getallheaders')) {
+        $headers = getallheaders();
+        $hasAuth = isset($headers['Authorization']) || isset($headers['authorization']);
+    } else {
+        // Fallback for environments without getallheaders()
+        $hasAuth = isset($_SERVER['HTTP_AUTHORIZATION']) || isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION']);
+    }
+    
+    if ($hasAuth) {
+        // Return filtered submissions for logged-in user
+        echo json_encode($controller->getMySubmissions());
+    } else {
+        // Return all submissions (for admin/kaprodi or public access)
+        echo json_encode($controller->getAllSubmissions());
+    }
 } elseif ($path === '/submissions' && $requestMethod === 'POST') {
     echo json_encode($controller->createSubmission($requestBody));
 } elseif (preg_match('#^/submissions/([^/]+)/milestones/(\d+)$#', $path, $matches) && $requestMethod === 'PUT') {

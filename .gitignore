@@ -1,7 +1,15 @@
 # Environment files
 .env
-.env.local
 *.env
+!*.env.example
+
+# Docker volumes
+**/data/
+**/volumes/
+
+# Logs
+*.log
+logs/
 
 # IDE
 .vscode/
@@ -10,31 +18,23 @@
 *.swo
 *~
 
-# Logs
-*.log
-logs/
-
 # OS
 .DS_Store
 Thumbs.db
 
-# Dependencies
-node_modules/
-vendor/
-__pycache__/
-*.pyc
-*.pyo
-
 # Build artifacts
-*.exe
-*.dll
-*.so
-*.dylib
+**/node_modules/
+**/vendor/
+**/__pycache__/
+**/*.pyc
+**/dist/
+**/build/
+**/.pytest_cache/
 
-# Database
-*.db
-*.sqlite
+# Go
+**/*.exe
+**/*.test
+**/*.prof
 
-# Docker
-.docker/
-
+# PHP
+**/composer.lock
